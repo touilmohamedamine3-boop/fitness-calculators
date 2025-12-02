@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Fitness Calculators </title>
+  <style>
+    :root{
+      --bg:#0b0b0b;
+      --card:#0f0f0f;
+      --gold:#d4af37;
+      --muted:#bfbfbf;
+      --accent:#ffd85a;
+      --glass: rgba(255,255,255,0.03);
+      font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;background:linear-gradient(180deg,var(--bg),#050505);color:#fff}
+    .container{max-width:980px;margin:28px auto;padding:20px}
+    header{display:flex;align-items:center;justify-content:space-between;gap:16px}
+    .brand{display:flex;gap:12px;align-items:center}
+    .logo{width:48px;height:48px;border-radius:8px;background:linear-gradient(135deg,var(--gold),#f6d56b);display:flex;align-items:center;justify-content:center;color:#0b0b0b;font-weight:700}
+    h1{margin:0;font-size:20px}
+    nav{display:flex;gap:8px;flex-wrap:wrap}
+    a.navlink{padding:8px 12px;border-radius:8px;text-decoration:none;color:var(--muted);background:transparent;border:1px solid transparent;font-weight:600}
+    a.navlink.active{color:#0b0b0b;background:var(--accent)}
+    main{margin-top:18px}
+    .grid{display:grid;grid-template-columns:1fr 320px;gap:18px}
+    .card{background:var(--card);padding:18px;border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,0.6);border:1px solid rgba(255,255,255,0.03)}
+    .small{font-size:13px;color:var(--muted)}
+    label{display:block;margin-top:10px;font-size:13px;color:var(--muted)}
+    input[type="number"], select{width:100%;padding:10px;margin-top:6px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);background:transparent;color:#fff}
+    .row{display:flex;gap:10px}
+    .row .col{flex:1}
+    .btn{display:inline-block;padding:10px 14px;border-radius:10px;border:none;background:linear-gradient(90deg,var(--gold),#ffd85a);color:#0b0b0b;font-weight:700;cursor:pointer;margin-top:12px}
+    .result{margin-top:14px;padding:12px;border-radius:10px;background:var(--glass);border:1px solid rgba(255,255,255,0.04)}
+    footer{margin-top:18px;text-align:center;color:var(--muted);font-size:13px}
+    /* responsive */
+    @media (max-width:900px){.grid{grid-template-columns:1fr}.logo{width:40px;height:40px}}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="logo">FG</div>
+        <div>
+          <h1>Fitness Calculators</h1>
+          <div class="small"> BMI, BMR, TDEE, Calories, Macros</div>
+        </div>
+      </div>
+      <nav id="main-nav"></nav>
+    </header>
+
+    <main>
+      <div class="grid">
+        <section id="content" class="card">
+          <!-- dynamic content inserted by JS -->
+        </section>
+
+        <aside class="card">
+          <h3 style="margin:0 0 8px 0;color:var(--gold)">Quick tips</h3>
+          <ul class="small" style="padding-left:18px">
+            <li>Use metric for accuracy (kg / cm). Toggle allowed when needed.</li>
+            <li>BMR = Basal Metabolic Rate (calories at rest). TDEE = BMR × activity.</li>
+            <li>To lose ~0.5 kg/week subtract ~500 kcal/day; to gain ~0.5 kg/week add ~500 kcal/day.</li>
+            <li>Macros example: Protein 1.6–2.2g/kg bodyweight for muscle support.</li>
+          </ul>
+        </aside>
+      </div>
+
+      <div style="margin-top:18px" class="card small">
+        <strong>How to use:</strong> Choose a calculator from the navigation above. All calculators work client-side — no data leaves your browser.
+      </div>
+
+    </main>
+
+    <footer>Made with ⚡ — Theme: black & gold</footer>
+  </div>
+
+  <script>
+    /* ---------- Simple hash router & templates ---------- */
+    const pages = [
+      {id:'bmi', title:'BMI Calculator', render:renderBMI},
+      {id:'bmr', title:'BMR Calculator', render:renderBMR},
+      {id:'tdee', title:'TDEE Calculator', render:renderTDEE},
+      {id:'calories', title:'Daily Calorie Need', render:renderCalories},
+      {id:'macros', title:'Macro Calculator', render:renderMacros}
+    ];
+
+    const nav = document.getElementById('main-nav');
+    pages.forEach(p=>{
+      const a=document.createElement('a');
+      a.href='#'+p.id; a.className='navlink'; a.textContent=p.title;
+      a.dataset.id=p.id;
+      nav.appendChild(a);
+    });
+
+    function setActiveLink(id){
+      document.querySelectorAll('.navlink').forEach(a=>{
+        a.classList.toggle('active', a.dataset.id===id);
+      })
+    }
+
+    function router(){
+      const hash=(location.hash||'#bmi').replace('#','');
+      const page = pages.find(p=>p.id===hash) || pages[0];
+      setActiveLink(page.id);
+      const content = document.getElementById('content');
+      content.innerHTML='';
+      page.render(content);
+    }
+    window.addEventListener('hashchange',router);
+    router();
+
+    /* ---------- Helpers ---------- */
+    function createInput(labelText, attrs={}){
+      const wrapper = document.createElement('div');
+      const label = document.createElement('label'); label.textContent = labelText;
+      const input = document.createElement('input');
+      Object.entries(attrs).forEach(([k,v])=>input.setAttribute(k,v));
+      wrapper.appendChild(label); wrapper.appendChild(input);
+      return {wrapper,input};
+    }
+
+    function number(v){return parseFloat(v||0)}
+
+    /* ---------- BMI ---------- */
+    function renderBMI(parent){
+      const h=document.createElement('h2'); h.textContent='BMI (Body Mass Index)'; parent.appendChild(h);
+      const desc=document.createElement('div'); desc.className='small'; desc.textContent='Metric inputs by default (kg, cm).'; parent.appendChild(desc);
+
+      const form=document.createElement('div'); form.style.marginTop='12px';
+      const w = createInput('Weight (kg)', {type:'number', step:'0.1', placeholder:'e.g. 80'});
+      const hgt = createInput('Height (cm)', {type:'number', step:'0.1', placeholder:'e.g. 175'});
+      form.appendChild(w.wrapper); form.appendChild(hgt.wrapper);
+
+      const btn=document.createElement('button'); btn.className='btn'; btn.textContent='Calculate BMI';
+      const res=document.createElement('div'); res.className='result';
+      btn.onclick=()=>{
+        const weight=number(w.input.value); const heightCm=number(hgt.input.value);
+        if(!weight || !heightCm){res.innerHTML='<strong class="small">Please enter weight and height.</strong>';return}
+        const hM=heightCm/100; const bmi=(weight/(hM*hM));
+        let cat='';
+        if(bmi<18.5) cat='Underweight';
+        else if(bmi<25) cat='Normal weight';
+        else if(bmi<30) cat='Overweight';
+        else cat='Obese';
+        res.innerHTML = `<div><strong>BMI:</strong> ${bmi.toFixed(1)}</div><div class="small">Category: ${cat}</div>`;
+      }
+
+      form.appendChild(btn); form.appendChild(res); parent.appendChild(form);
+    }
+
+    /* ---------- BMR ---------- */
+    function renderBMR(parent){
+      const h=document.createElement('h2'); h.textContent='BMR (Mifflin - St Jeor)'; parent.appendChild(h);
+      const desc=document.createElement('div'); desc.className='small'; desc.textContent='Basal Metabolic Rate estimate (calories/day).'; parent.appendChild(desc);
+
+      const form=document.createElement('div'); form.style.marginTop='12px';
+      const sexWrap=document.createElement('div'); sexWrap.className='row';
+      const sexSel = document.createElement('select'); sexSel.innerHTML='<option value="male">Male</option><option value="female">Female</option>';
+      sexWrap.appendChild(sexSel);
+      const unitsSel = document.createElement('select'); unitsSel.innerHTML='<option value="metric">Metric (kg, cm)</option><option value="imperial">Imperial (lb, in)</option>';
+      sexWrap.appendChild(unitsSel);
+      form.appendChild(sexWrap);
+
+      const weight = createInput('Weight', {type:'number', step:'0.1', placeholder:'kg or lb'});
+      const height = createInput('Height', {type:'number', step:'0.1', placeholder:'cm or in'});
+      const age = createInput('Age (years)', {type:'number', step:'1', placeholder:'eg. 30'});
+      form.appendChild(weight.wrapper); form.appendChild(height.wrapper); form.appendChild(age.wrapper);
+
+      const btn=document.createElement('button'); btn.className='btn'; btn.textContent='Calculate BMR';
+      const res=document.createElement('div'); res.className='result';
+      btn.onclick=()=>{
+        const u=unitsSel.value; const sex=sexSel.value;
+        let w=number(weight.input.value); let h=number(height.input.value); const a=number(age.input.value);
+        if(!w || !h || !a){res.innerHTML='<span class="small">Please fill weight, height and age.</span>';return}
+        if(u==='imperial'){ w = w * 0.45359237; h = h * 2.54; }
+        // Mifflin - St Jeor
+        const s = (sex==='male')?5:-161;
+        const bmr = (10*w) + (6.25*h) - (5*a) + s;
+        res.innerHTML = `<div><strong>BMR:</strong> ${Math.round(bmr)} kcal/day</div><div class="small">This is an estimate — use TDEE for daily needs.</div>`;
+      }
+
+      form.appendChild(btn); form.appendChild(res); parent.appendChild(form);
+    }
+
+    /* ---------- TDEE ---------- */
+    function renderTDEE(parent){
+      const h=document.createElement('h2'); h.textContent='TDEE Calculator'; parent.appendChild(h);
+      const desc=document.createElement('div'); desc.className='small'; desc.textContent='Total Daily Energy Expenditure = BMR × activity factor.'; parent.appendChild(desc);
+
+      const form=document.createElement('div'); form.style.marginTop='12px';
+      // reuse BMR inputs
+      const sexSel = document.createElement('select'); sexSel.innerHTML='<option value="male">Male</option><option value="female">Female</option>';
+      const unitsSel = document.createElement('select'); unitsSel.innerHTML='<option value="metric">Metric (kg, cm)</option><option value="imperial">Imperial (lb, in)</option>';
+      const topRow=document.createElement('div'); topRow.className='row'; topRow.appendChild(sexSel); topRow.appendChild(unitsSel);
+      form.appendChild(topRow);
+      const weight = createInput('Weight', {type:'number', step:'0.1'});
+      const height = createInput('Height', {type:'number', step:'0.1'});
+      const age = createInput('Age (years)', {type:'number', step:'1'});
+      form.appendChild(weight.wrapper); form.appendChild(height.wrapper); form.appendChild(age.wrapper);
+
+      const activity = document.createElement('select'); activity.style.marginTop='10px'; activity.innerHTML = `
+        <option value="1.2">Sedentary (little or no exercise)</option>
+        <option value="1.375">Lightly active (1-3 days/week)</option>
+        <option value="1.55">Moderately active (3-5 days/week)</option>
+        <option value="1.725">Very active (6-7 days/week)</option>
+        <option value="1.9">Extremely active (physical job / intense training)</option>`;
+      const aLabel = document.createElement('label'); aLabel.textContent='Activity level'; aLabel.className='small'; form.appendChild(aLabel); form.appendChild(activity);
+
+      const btn=document.createElement('button'); btn.className='btn'; btn.textContent='Calculate TDEE';
+      const res=document.createElement('div'); res.className='result';
+      btn.onclick=()=>{
+        const u=unitsSel.value; const sex=sexSel.value;
+        let w=number(weight.input.value); let h=number(height.input.value); const a=number(age.input.value);
+        const factor = parseFloat(activity.value);
+        if(!w || !h || !a){res.innerHTML='<span class="small">Please fill weight, height and age.</span>';return}
+        if(u==='imperial'){ w = w * 0.45359237; h = h * 2.54; }
+        const s = (sex==='male')?5:-161;
+        const bmr = (10*w) + (6.25*h) - (5*a) + s;
+        const tdee = bmr * factor;
+        res.innerHTML = `<div><strong>BMR:</strong> ${Math.round(bmr)} kcal/day</div>
+                         <div><strong>TDEE:</strong> ${Math.round(tdee)} kcal/day</div>
+                         <div class="small">Use TDEE to plan calories for goals (lose/gain/maintain).</div>`;
+      }
+
+      form.appendChild(btn); form.appendChild(res); parent.appendChild(form);
+    }
+
+    /* ---------- Daily Calorie Need (Goal) ---------- */
+    function renderCalories(parent){
+      const h=document.createElement('h2'); h.textContent='Daily Calorie Need (Goal planner)'; parent.appendChild(h);
+      const desc=document.createElement('div'); desc.className='small'; desc.textContent='Enter TDEE or compute it using your details.'; parent.appendChild(desc);
+
+      const form=document.createElement('div'); form.style.marginTop='12px';
+      const tdeeInput = createInput('TDEE (kcal/day)', {type:'number', step:'1', placeholder:'e.g. 2500'});
+      const goal = document.createElement('select'); goal.style.marginTop='10px'; goal.innerHTML = `
+        <option value="maintain">Maintain weight</option>
+        <option value="mild_deficit">Mild deficit — lose 0.25 kg/week (~-250 kcal)</option>
+        <option value="moderate_deficit">Moderate deficit — lose 0.5 kg/week (~-500 kcal)</option>
+        <option value="aggressive_deficit">Aggressive — lose 1 kg/week (~-1000 kcal)</option>
+        <option value="mild_surplus">Mild surplus — gain 0.25 kg/week (~+250 kcal)</option>
+        <option value="moderate_surplus">Moderate surplus — gain 0.5 kg/week (~+500 kcal)</option>`;
+      const glabel=document.createElement('label'); glabel.textContent='Goal'; glabel.className='small';
+      form.appendChild(tdeeInput.wrapper); form.appendChild(glabel); form.appendChild(goal);
+
+      const btn=document.createElement('button'); btn.className='btn'; btn.textContent='Calculate Daily Calories';
+      const res=document.createElement('div'); res.className='result';
+      btn.onclick=()=>{
+        const tdee = number(tdeeInput.input.value);
+        if(!tdee){res.innerHTML='<span class="small">Please enter your TDEE first.</span>';return}
+        const g = goal.value; let delta=0;
+        if(g==='mild_deficit') delta=-250; else if(g==='moderate_deficit') delta=-500; else if(g==='aggressive_deficit') delta=-1000;
+        else if(g==='mild_surplus') delta=250; else if(g==='moderate_surplus') delta=500;
+        const daily = Math.round(tdee + delta);
+        res.innerHTML = `<div><strong>Daily target:</strong> ${daily} kcal/day</div>
+                         <div class="small">${delta===0? 'Maintaining weight.' : (delta>0? 'Expect gradual weight gain.' : 'Expect gradual weight loss.')}</div>`;
+      }
+
+      form.appendChild(btn); form.appendChild(res); parent.appendChild(form);
+    }
+
+    /* ---------- Macro Calculator ---------- */
+    function renderMacros(parent){
+      const h=document.createElement('h2'); h.textContent='Macro Calculator'; parent.appendChild(h);
+      const desc=document.createElement('div'); desc.className='small'; desc.textContent='Estimate grams of protein / carbs / fat from daily calories.'; parent.appendChild(desc);
+
+      const form=document.createElement('div'); form.style.marginTop='12px';
+      const calories = createInput('Daily calories (kcal)', {type:'number', step:'1'});
+      const weightKg = createInput('Bodyweight (kg) — used for protein', {type:'number', step:'0.1'});
+      const proteinPerKg = createInput('Protein g per kg (default 1.8)', {type:'number', step:'0.1', value:'1.8'});
+      form.appendChild(calories.wrapper); form.appendChild(weightKg.wrapper); form.appendChild(proteinPerKg.wrapper);
+
+      const splitLabel=document.createElement('label'); splitLabel.textContent='Macro split (carbs / fat % of remaining calories)'; splitLabel.className='small';
+      const carbsPerc = createInput('Carbs % of remaining (default 60)', {type:'number', step:'1', value:'60'});
+      form.appendChild(splitLabel); form.appendChild(carbsPerc.wrapper);
+
+      const btn=document.createElement('button'); btn.className='btn'; btn.textContent='Calculate Macros';
+      const res=document.createElement('div'); res.className='result';
+      btn.onclick=()=>{
+        const cals = number(calories.input.value); const w = number(weightKg.input.value); const ppk = number(proteinPerKg.input.value) || 1.8; const carbsPercent = number(carbsPerc.input.value)||60;
+        if(!cals || !w){res.innerHTML='<span class="small">Please add calories and bodyweight.</span>';return}
+        // protein grams
+        const proteinGrams = Math.round(ppk * w);
+        const proteinCals = proteinGrams * 4;
+        const remainingCals = Math.max(0, cals - proteinCals);
+        const carbsCals = Math.round(remainingCals * (carbsPercent/100));
+        const fatCals = Math.round(remainingCals - carbsCals);
+        const carbsG = Math.round(carbsCals / 4);
+        const fatG = Math.round(fatCals / 9);
+        res.innerHTML = `<div><strong>Protein:</strong> ${proteinGrams} g (${proteinCals} kcal)</div>
+                         <div><strong>Carbs:</strong> ${carbsG} g (${carbsCals} kcal)</div>
+                         <div><strong>Fat:</strong> ${fatG} g (${fatCals} kcal)</div>
+                         <div class="small">Protein set by g/kg. Carbs/fat split uses remaining calories after protein.</div>`;
+      }
+
+      form.appendChild(btn); form.appendChild(res); parent.appendChild(form);
+    }
+
+    // initialize first page
+    router();
+  </script>
+</body>
+</html>
